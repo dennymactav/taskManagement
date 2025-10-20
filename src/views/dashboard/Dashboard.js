@@ -2,6 +2,8 @@ import React , { useEffect,useState } from 'react'
 import classNames from 'classnames'
 import AutoCompleteSearch from './AutoCompleteSearch'
 import DataTable from 'react-data-table-component'
+import { useSelector, useDispatch } from "react-redux";
+import { insert,updateData , remove } from "../../redux/userslide";
 import axios from 'axios';
 
 import {
@@ -31,6 +33,8 @@ import {
   CTableHead,
   CTableHeaderCell,
   CTableRow,
+  CFormCheck,
+  CFormTextarea,
 } from '@coreui/react'
 import CIcon from '@coreui/icons-react'
 import {
@@ -66,16 +70,30 @@ import avatar6 from 'src/assets/images/avatars/6.jpg'
 import WidgetsBrand from '../widgets/WidgetsBrand'
 import WidgetsDropdown from '../widgets/WidgetsDropdown'
 import MainChart from './MainChart'
+import Swal from 'sweetalert2';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 //import React, { useEffect, useState } from 'react';
 
+
+
 const Dashboard = () => {
-const [posts, setPosts] = useState([]);
+//const [posts, setPosts] = useState([]);
+// const posts = useSelector((state) => state.data.items);
+ const posts = useSelector((state) => {
+  console.log(state?.data.items); // <- see the structure
+  return state.data?.items||[];
+});
+
+//const posts = useSelector(state => state.data?.items||[]);
   const [loading, setLoading] = useState(true);
    const [visible, setVisible] = useState(false);
 const [filterText, setFilterText] = useState('');
 const [editItem, setEditItem] = useState(null)
-const [addItem, setAddItem] = useState(null)
+const [addItem, setAddItem] = useState({title:'',desc:''})
+const dispatch = useDispatch();
+
 
 const [showModalA, setShowModalA] = useState(false);
 const url ='http://127.0.0.1:8000/api';
@@ -89,35 +107,10 @@ const url ='http://127.0.0.1:8000/api';
   }
 
 
-  const fetchData = async () => {
-      await axios.get('/sanctum/csrf-cookie');
-   
-      const token = 'your-access-token-here'; // Usually from login or localStorage
 
-      try {
-        const response = await fetch(url+'/product', {
-          method: 'GET',
+  
 
-
-          // headers: {
-          //   'Content-Type': 'application/json',
-          //   'Authorization': `Bearer ${token}`
-          // }
-        });
-
-        if (!response.ok) {
-          throw new Error('Network response was not ok');
-        }
-
-        const data = await response.json();
-        console.log(JSON.stringify(data));
-        setPosts(data);
-        setLoading(false);
-      } catch (error) {
-        console.error('Fetch error:', error);
-      }
-    };
-
+  
 
   axios.defaults.baseURL = 'http://127.0.0.1:8000';
 axios.defaults.withCredentials = true;
@@ -128,7 +121,7 @@ const csrfToken= document.querySelector('meta[name="csrf-token"]')?.getAttribute
    // await axios.get('/sanctum/csrf-cookie');
 
   const res=  await axios.post('/api/edit_product', editItem);
-  await fetchData();
+  //await fetchData();
   //editItem.stok=98;
  // console.log('Post response:', res.data);
   };
@@ -137,9 +130,12 @@ const csrfToken= document.querySelector('meta[name="csrf-token"]')?.getAttribute
 
    const handleAdd = async () => {
    // await axios.get('/sanctum/csrf-cookie');
+   
 
-  const res=  await axios.post('/api/add_product', addItem);
-  await fetchData();
+
+
+ // const res=  await axios.post('/api/add_product', addItem);
+  //await fetchData();
   //editItem.stok=98;
  // console.log('Post response:', res.data);
   };
@@ -149,43 +145,42 @@ const csrfToken= document.querySelector('meta[name="csrf-token"]')?.getAttribute
 
  useEffect(() => {
     
-    fetchData();
+    //fetchData();
   }, []);
 
   const [input, setInput] = useState('')
   const [showSuggestions, setShowSuggestions] = useState(false)
  const [filtered, setFiltered] = useState(posts)
 
-  const filteredSuggestions = posts.filter((item) =>
-    item.nama_barang.toLowerCase().includes(input.toLowerCase())
-  )
+  
 
 
 
   const filteredItems = posts.filter(item =>
-    item.nama_barang.toLowerCase().includes(filterText.toLowerCase()) ||
-    item.sku.toLowerCase().includes(filterText.toLowerCase()) ||
-    item.lokasi_rak.toLowerCase().includes(filterText.toLowerCase())
+   
+    item.title.toLowerCase().includes(filterText.toLowerCase()) ||
+    item.desc.toLowerCase().includes(filterText.toLowerCase())
   )
 
 
   
   const columns = [
-  { name: 'SKU', selector: row => row.sku, sortable: true },
-  { name: 'No', selector: row => row.no, sortable: true },
-  { name: 'Nama Barang', selector: row => row.nama_barang, sortable: true },
-  { name: 'Stok', selector: row => row.stok, sortable: true },
-  { name: 'Lokasi Rak', selector: row => row.lokasi_rak, sortable: true },
+  { name: 'Title', selector: row => row.title, sortable: true },
+  { name: 'Deskripsi', selector: row => row.desc, sortable: true },
   {
-      name: 'Actions',
+      name: 'status',
       cell: (row) =>
          (
-          <CButton size="sm" color="warning" onClick={() => openEditModal(row)}>
-            Update Data
-          </CButton>
+                <input
+                type="checkbox"
+                checked={row.status}
+               onChange={(e) =>
+             dispatch(updateData({ id: row.id, status: e.target.checked }))
+            }
+              />
         ) ,
-      ignoreRowClick: true,
-      allowOverflow: true,
+     // ignoreRowClick: true,
+    //  allowOverflow: true,
       button: true,
     },
 
@@ -193,10 +188,12 @@ const csrfToken= document.querySelector('meta[name="csrf-token"]')?.getAttribute
       name: 'Delete',
       cell: (row) =>
          (
-          <CButton size="sm" color="danger" onClick={() => handleDelete(row.no)}>
+          <CButton size="sm" color="danger" onClick={() => dispatch(remove(row.id))}>
             Delete Data
           </CButton>
         ) ,
+        export:false,
+      
       ignoreRowClick: true,
       allowOverflow: true,
       button: true,
@@ -224,22 +221,68 @@ const csrfToken= document.querySelector('meta[name="csrf-token"]')?.getAttribute
   }
 
 
+
+
+  const exportPDF = () => {
+  const doc = new jsPDF();
+
+  // 1. Extract column headers
+  const excludeKeys = ['Delete'];
+  const tableColumn = columns.filter(col => !excludeKeys.includes(col.name)).map(col => col.name);
+
+  // 2. Map data rows
+  const tableRows = filteredItems.map(item =>
+    columns.filter(col => !excludeKeys.includes(col.name)).map(col => {
+      const selector = col.selector;
+      if (col.name === 'status') {
+      return item.status  ? 'Done' : 'Not Done'; // Or 'Yes' / 'No'
+    }
+      return typeof selector === 'function' ? selector(item) : item[col.selector];
+    })
+  );
+
+  // 3. Add title
+  doc.text('Task Progress', 14, 15);
+
+  // 4. Create table
+  autoTable(doc, {
+    head: [tableColumn],
+    body: tableRows,
+    startY: 20,
+    styles: { fontSize: 10 },
+    headStyles: { fillColor: [22, 160, 133] },
+  });
+
+  // 5. Save the PDF
+  doc.save('reportTask.pdf');
+};
+
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!addItem) return;
+
+    dispatch(insert(addItem));
+    setAddItem({ title: '', desc: '' }); // Reset 
+
+    closeEditModalA();
+    Swal.fire({
+    icon: 'success',
+    title: 'Success!',
+    text: 'Your data has been saved.',
+    timer: 2000,
+    showConfirmButton: false,
+  });
+
+    
+  };
    const handleInputChangeAdd = (e) => {
     const { name, value } = e.target
     setAddItem((prev) => ({ ...prev, [name]: value }))
   }
 
 
-  const handleDelete = async (id) => {
-    try {
-      const response = await axios.delete(`${url}/products/del/${id}`);
-      console.log('Delete successful:', response.data);
-      await fetchData();
-      // You can update state here or show a success message
-    } catch (error) {
-      console.error('Error deleting item:', error);
-    }
-  };
+  
 
   const handleSave = () => {
     // setEditItem((prevItems) =>
@@ -282,7 +325,7 @@ const csrfToken= document.querySelector('meta[name="csrf-token"]')?.getAttribute
  
   return (
     <>
-      <WidgetsDropdown className="mb-4" />
+      {/* <WidgetsDropdown className="mb-4" /> */}
 
       <CModal visible={!!showModalA} onClose={closeEditModalA}>
         <CModalHeader>
@@ -293,39 +336,24 @@ const csrfToken= document.querySelector('meta[name="csrf-token"]')?.getAttribute
             <CForm>
 
                <CFormInput
-                label="No"
-                name="no"
+                label="Title"
+                value={addItem.title}
+                name="title"
+                onChange={handleInputChangeAdd}
+                required
+                className="mb-3"
+              />
+              <CFormTextarea
+                label="Description"
+                  value={addItem.desc}
+                  required
+              
+                name="desc"
                 onChange={handleInputChangeAdd}
                 className="mb-3"
               />
-              <CFormInput
-                label="Name"
-                name="nama_barang"
-                onChange={handleInputChangeAdd}
-                className="mb-3"
-              />
-              <CFormInput
-                label="SKU"
-                name="sku"
-                onChange={handleInputChangeAdd}
-              />
-
-              <CFormInput
-               type="number"
-                min={1}
-                label="Stok"
-                name="stok"
-                onChange={handleInputChangeAdd}
-                className="mb-3"
-              />
-
-                <CFormInput
-                label="lokasi rak"
-                name="lokasi_rak"
-                
-                onChange={handleInputChangeAdd}
-                className="mb-3"
-              />
+             
+              
             </CForm>
           
         </CModalBody>
@@ -333,7 +361,7 @@ const csrfToken= document.querySelector('meta[name="csrf-token"]')?.getAttribute
           <CButton color="secondary" onClick={closeEditModalA}>
             Cancel
           </CButton>
-          <CButton color="primary" onClick={handleAddData}>
+          <CButton color="primary" onClick={submit}>
             Save Changes
           </CButton>
         </CModalFooter>
@@ -341,66 +369,13 @@ const csrfToken= document.querySelector('meta[name="csrf-token"]')?.getAttribute
 
 
 
-       <CModal visible={!!editItem} onClose={closeEditModal}>
-        <CModalHeader>
-          <CModalTitle>Edit Item</CModalTitle>
-        </CModalHeader>
-        <CModalBody>
-          {editItem && (
-            <CForm>
-              <CFormInput
-                label="Name"
-                name="nama_barang"
-                value={editItem.nama_barang}
-                
-                onChange={handleInputChange}
-                className="mb-3"
-              />
-              <CFormInput
-                label="SKU"
-                name="sku"
-                value={editItem.sku}
-                
-                onChange={handleInputChange}
-              />
-
-              <CFormInput
-               type="number"
-                min={1}
-                label="Stok"
-                name="stok"
-                value={editItem.stok}
-                onChange={handleInputChange}
-                className="mb-3"
-              />
-
-                <CFormInput
-                label="lokasi rak"
-                name="lokasi_rak"
-                   value={editItem.lokasi_rak}
-             
-                onChange={handleInputChange}
-                className="mb-3"
-              />
-            </CForm>
-          )}
-        </CModalBody>
-        <CModalFooter>
-          <CButton color="secondary" onClick={closeEditModal}>
-            Cancel
-          </CButton>
-          <CButton color="primary" onClick={handleSave}>
-            Save Changes
-          </CButton>
-        </CModalFooter>
-      </CModal>
-     
+      
         <CCardBody>
-          <h3> Tabel Stok product </h3>
+          <h3> Tabel Task Management </h3>
        
  <input
         type="text"
-        placeholder="Search by name, SKU or location..."
+        placeholder="Search ..."
         value={filterText}
         onChange={(e) => setFilterText(e.target.value)}
         style={{
@@ -414,6 +389,11 @@ const csrfToken= document.querySelector('meta[name="csrf-token"]')?.getAttribute
 
        <CButton size="sm" color="success" onClick={() => setShowModalA(true)}>
             Add Data
+          </CButton>
+          
+
+            <CButton size="l" color="warning" onClick={() => exportPDF()}  style={{marginLeft:'2%'}} >
+            Download
           </CButton>
 
        
@@ -429,53 +409,9 @@ const csrfToken= document.querySelector('meta[name="csrf-token"]')?.getAttribute
                 </CCardBody>
       
               <br/>
-      <CCard className="mb-4">
-        <CCardBody>
-               
-          <CRow>
-            <CCol sm={5}>
-              <h4 id="traffic" className="card-title mb-0">
-                Traffic Stok Barang Bulan
-              </h4>
-              <div className="small text-body-secondary">January - November 2025</div>
-            </CCol>
-            <CCol sm={7} className="d-none d-md-block">
-              <CButton color="primary" className="float-end">
-                <CIcon icon={cilCloudDownload} />
-              </CButton>
-              <CButtonGroup className="float-end me-3">
-                {['Day', 'Month', 'Year'].map((value) => (
-                  <CButton
-                    color="outline-secondary"
-                    key={value}
-                    className="mx-0"
-                    active={value === 'Month'}
-                  >
-                    {value}
-                  </CButton>
-                ))}
-              </CButtonGroup>
-            </CCol>
-          </CRow>
 
-          <MainChart />
-        </CCardBody>
-
-      </CCard>
       {/* <WidgetsBrand className="mb-4" withCharts data={posts}  /> */}
-      <CRow>
-        <CCol xs>
-          <CCard className="mb-4">
-            <CCardHeader>Traffic {' & '} Sales</CCardHeader>
-            <CCardBody>
 
-              <br />
-
-          
-            </CCardBody>
-          </CCard>
-        </CCol>
-      </CRow>
     </>
   )
 }

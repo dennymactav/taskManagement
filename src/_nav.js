@@ -30,16 +30,7 @@ const _nav = [
 
 
 
-  {
-    component: CNavItem,
-    name: 'Transaksi barang',
-    to: '/trans',
-    icon: <CIcon icon={cilNotes} customClassName="nav-icon" />,
-    badge: {
-      color: 'info',
-      text: 'NEW',
-    },
-  },
+  
  
 ]
 
